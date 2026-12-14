@@ -28,3 +28,20 @@ describe("CZK ledger", () => {
     expect(matchesLedgerCurrency(undefined, "EUR")).toBe(true);
   });
 });
+
+describe("CHF and RON ledgers", () => {
+  it("formats the original value in CHF and RON and preserves the default EUR behavior", () => {
+    expect(money(1234.5, "de", "CHF")).toBe("CHF\u00a01'234.50");
+    expect(money(1234.5, "en", "RON")).toBe("1.234,50\u00a0RON");
+    expect(money(1234.5, "en", "RON", true)).toBe("1.234,50\u00a0RON");
+    expect(money(1234.5, "en")).toBe("€1,234.50");
+  });
+
+  it("requires explicit currency match for non-EUR ledgers", () => {
+    expect(matchesLedgerCurrency("CHF", "CHF")).toBe(true);
+    expect(matchesLedgerCurrency("RON", "CHF")).toBe(false);
+    expect(matchesLedgerCurrency(undefined, "CHF")).toBe(false);
+    expect(matchesLedgerCurrency("RON", "RON")).toBe(true);
+    expect(matchesLedgerCurrency(undefined, "RON")).toBe(false);
+  });
+});

@@ -111,6 +111,8 @@ enum MeterType {
 enum Currency {
   EUR
   CZK
+  CHF
+  RON
 }
 
 // Mandant = Verwaltungsfirma. Jede Domänen-Zeile trägt tenantId.
