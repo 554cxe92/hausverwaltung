@@ -6,6 +6,7 @@ import { isNotifyKind } from "@/lib/notify-kinds";
 import { requireRole } from "@/lib/rbac";
 import { getTranslations } from "next-intl/server";
 import { isCurrency } from "@/lib/currency";
+import { normalizeQrReference, isQrIban, compactIban, QrBillError } from "@/lib/qr-bill";
 import { audit } from "@/lib/audit";
 import { pingAi } from "@/lib/ai";
 import { verifyMailer } from "@/lib/adapters/mailer";
@@ -65,6 +66,24 @@ export async function updateNotifyConfig(_p: ActionState, fd: FormData): Promise
 
 export async function updateStatementDefaults(_p: ActionState, fd: FormData): Promise<ActionState> {
   const user = await requireRole(["ADMIN"]);
+  // QR-Rechnung (Schweiz): Referenz normalisieren (26/27 Ziffern, Prüfziffer berechnen)
+  const qrRefRaw = str(fd.get("qrBillReference"));
+  let qrReference: string | null = null;
+  if (qrRefRaw) {
+    try {
+      qrReference = normalizeQrReference(qrRefRaw);
+    } catch (e) {
+      if (e instanceof QrBillError) return { error: "QR-Referenz ungültig: " + e.message };
+      throw e;
+    }
+  }
+  const qrIbanRaw = str(fd.get("qrBillIban"));
+  let qrIban: string | null = null;
+  if (qrIbanRaw) {
+    const iban = compactIban(qrIbanRaw);
+    if (!isQrIban(iban)) return { error: "QR-IBAN ungültig: muss eine gültige CH/LI-QR-IBAN (Instituzions-ID 30000–31999) sein" };
+    qrIban = iban;
+  }
   const raw = str(fd.get("heatingConsumptionPct"));
   const pct = raw ? Math.min(100, Math.max(0, parseInt(raw, 10))) : null;
   await prisma.tenant.update({
@@ -75,6 +94,8 @@ export async function updateStatementDefaults(_p: ActionState, fd: FormData): Pr
       statementTextDue: str(fd.get("statementTextDue")) || null,
       statementTextCredit: str(fd.get("statementTextCredit")) || null,
       letterFooter: str(fd.get("letterFooter")) || null,
+      qrBillReference: qrReference,
+      qrBillIban: qrIban,
     },
   });
   await audit(user, "UPDATE", "Tenant", user.tenantId, "Abrechnungs-Standards");

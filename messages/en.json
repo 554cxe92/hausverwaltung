@@ -951,7 +951,10 @@
     "letterTenants": "Send to renters by post",
     "letterTenantsHint": "For each lease the individual statement is created as a letter (it already has an address field and date) and filed as a document. With a shipping provider it goes through the outbox to Pingen or Deutsche Post.",
     "autoCharges": "Create charges monthly",
-    "autoChargesHint": "Creates the month's rent charges on the first of the month (like the charge run), once per month. Graduated rent steps apply from their date."
+    "autoChargesHint": "Creates the month's rent charges on the first of the month (like the charge run), once per month. Graduated rent steps apply from their date.",
+    "qrBillReference": "QR-bill: QR reference (QRR)",
+    "qrBillIban": "QR-bill: QR-IBAN",
+    "qrBillHint": "Switzerland: QR-bill on all payment documents (statements, dunning letters, letters). 26 or 27 digits, check digit is computed. QR-IBAN: optional, otherwise first bank account."
   },
   "costType": {
     "GRUNDSTEUER": "Property tax",

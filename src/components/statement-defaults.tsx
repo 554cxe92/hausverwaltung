@@ -14,10 +14,11 @@ import { DEFAULT_TEXT_CREDIT, DEFAULT_TEXT_DUE, STATEMENT_PLACEHOLDERS } from "@
 const area = "w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm";
 
 export function StatementDefaults({
-  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter,
+  heatingConsumptionPct, splitRentCharges, autoCharges, paidPrepayments, statementTextDue, statementTextCredit, letterFooter, qrBillReference, qrBillIban,
 }: {
   heatingConsumptionPct: number | null; splitRentCharges: boolean; autoCharges: boolean; paidPrepayments: boolean;
   statementTextDue: string | null; statementTextCredit: string | null; letterFooter: string | null;
+  qrBillReference: string | null; qrBillIban: string | null;
 }) {
   const t = useTranslations("statements");
   const [state, action, pending] = useActionState<ActionState, FormData>(updateStatementDefaults, {});
@@ -74,6 +75,16 @@ export function StatementDefaults({
               <Label htmlFor="letterFooter">{t("letterFooter")}</Label>
               <textarea id="letterFooter" name="letterFooter" rows={2} defaultValue={letterFooter ?? ""} placeholder={t("letterFooterPlaceholder")} className={area} />
             </div>
+            {/* QR-Rechnung (Schweiz) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="qrBillReference">{t("qrBillReference")}</Label>
+              <Input id="qrBillReference" name="qrBillReference" inputMode="numeric" defaultValue={qrBillReference ?? ""} placeholder="27 Ziffern (Prüfziffer optional)" className="font-mono" />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="qrBillIban">{t("qrBillIban")}</Label>
+              <Input id="qrBillIban" name="qrBillIban" defaultValue={qrBillIban ?? ""} placeholder="CH.. (QR-IBAN)" className="font-mono" />
+            </div>
+            <p className="text-xs text-muted-foreground sm:col-span-2">{t("qrBillHint")}</p>
           </div>
           <Button type="submit" disabled={pending}>{t("save")}</Button>
           {state.error && (

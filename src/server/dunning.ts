@@ -60,6 +60,7 @@ export async function dunningFor(tenantId: string, chargeId: string) {
       body: dunningLetterBody({ ...input, renterName: names || input.renterName }),
       place: senderLines(property.tenant.address).city || property.city,
       date: new Date().toLocaleDateString("de-DE"),
+      qrAmount: open > 0 ? open + fee : null,
     });
   };
   return { charge, lease, property, renter, input, doc, total: open + fee, pdf };

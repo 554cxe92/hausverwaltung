@@ -951,7 +951,10 @@
     "letterTenants": "Enviar aos inquilinos por correio",
     "letterTenantsHint": "Para cada contrato, a prestação de contas individual é criada como carta (já tem campo de endereço e data) e arquivada como documento. Com um serviço de envio, segue pela caixa de saída para a Pingen ou a Deutsche Post.",
     "autoCharges": "Criar cobranças mensalmente",
-    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data."
+    "autoChargesHint": "Cria as cobranças de aluguel do mês no primeiro dia (como a geração de cobranças), uma vez por mês. Os aumentos escalonados valem a partir da sua data.",
+    "qrBillReference": "QR-Recibo: referência QR (QRR)",
+    "qrBillIban": "QR-Recibo: IBAN QR",
+    "qrBillHint": "Suíça: QR-Recibo em todos os documentos de pagamento (faturas, cobranças, cartas). 26 ou 27 dígitos, a dígito verificador é calculado. IBAN QR: opcional, caso contrário a primeira conta bancária."
   },
   "costType": {
     "GRUNDSTEUER": "Imposto predial",

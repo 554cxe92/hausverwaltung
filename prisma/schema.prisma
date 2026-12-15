@@ -202,6 +202,10 @@ model Tenant {
   statementTextCredit String?
   // Pflichtangaben im Brieffuß (#122), z. B. Registergericht, HRB, Geschäftsführer (§ 35a GmbHG)
   letterFooter        String?
+  // QR-Rechnung (Schweiz): QRR-Referenz (27 Ziffern inkl. Prüfziffer) und QR-IBAN;
+  // leer = keine QR-Rechnung in Zahlungsbelegen. QRR braucht eine QR-IBAN (Instituzions-ID 30000–31999).
+  qrBillReference     String?
+  qrBillIban          String?
 
   // true bei geseedeten Demo-Daten → öffentliche Marketing-Seite als Fallback
   isDemo Boolean @default(false)

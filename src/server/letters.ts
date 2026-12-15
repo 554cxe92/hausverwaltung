@@ -7,7 +7,8 @@ import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { toPdfA1b } from "@/server/pdfa";
 import { pingenSend, pingenStatus, mapPingenStatus, type PingenConfig, type PingenOptions } from "@/lib/adapters/pingen";
 import { epostSend, epostStatus, mapEpostStatus, splitAddress, type EpostConfig, type EpostOptions } from "@/lib/adapters/epost";
-import { letterPdf, MAX_RECIPIENT_LINES } from "@/server/letter-pdf";
+import { letterPdf, MAX_RECIPIENT_LINES, renderQrBill } from "@/server/letter-pdf";
+import { parseSwissAddress, normalizeQrReference, isQrIban } from "@/lib/qr-bill";
 import { renderTemplate, templateContext } from "@/lib/template";
 import { escapeHtml } from "@/lib/mail-html";
 
@@ -95,11 +96,34 @@ export async function fillPersonPlaceholders(tenantId: string, personId: string 
   return { subject: renderTemplate(subject, ctx), body: renderTemplate(body, html) };
 }
 
-export type LetterDraft = { recipient: string[]; subject: string; body: string; place: string; date: string };
+export type LetterDraft = { recipient: string[]; subject: string; body: string; place: string; date: string; qrAmount?: number | null };
 
 export async function buildLetterPdf(tenantId: string, d: LetterDraft) {
-  const t = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, address: true, phone: true, smtpFrom: true, letterFooter: true } });
+  const t = await prisma.tenant.findUnique({
+    where: { id: tenantId },
+    select: {
+      name: true, address: true, phone: true, smtpFrom: true, letterFooter: true,
+      qrBillReference: true, qrBillIban: true, currency: true,
+    },
+  });
   const { lines } = senderLines(t?.address);
+  // QR-Rechnung: Referenz (24/26/27 Ziffern) + QR-IBAN (Override oder erstes Bankkonto)
+  let qrBill = null;
+  const ref = t?.qrBillReference ? (() => { try { return normalizeQrReference(t.qrBillReference ?? ""); } catch { return null; } })() : null;
+  const iban = t?.qrBillIban ?? (await paymentAccount(tenantId))?.iban ?? null;
+  // QR-Rechnung (Schweiz) nur für CHF-Mandanten
+  if (ref && iban && isQrIban(iban) && (t?.currency ?? "EUR") === "CHF") {
+    const creditor = parseSwissAddress(t?.name ?? "", t?.address);
+    if (creditor) {
+      qrBill = {
+        creditor,
+        iban,
+        amount: d.qrAmount ?? null,
+        reference: ref,
+        currency: "CHF" as const,
+      };
+    }
+  }
   return letterPdf({
     sender: { name: t?.name ?? "", lines: [...lines, ...tenantContact(t)], footer: t?.letterFooter },
     recipient: d.recipient.slice(0, MAX_RECIPIENT_LINES),
@@ -107,6 +131,7 @@ export async function buildLetterPdf(tenantId: string, d: LetterDraft) {
     date: d.date,
     subject: d.subject,
     body: d.body,
+    qrBill,
   });
 }
 

@@ -951,7 +951,10 @@
     "letterTenants": "Per Post an Mieter",
     "letterTenantsHint": "Je Mietvertrag wird die Einzelabrechnung als Brief angelegt (sie hat bereits Anschriftfeld und Datum) und als Dokument abgelegt. Mit Versandweg geht sie über den Postausgang an Pingen bzw. die Deutsche Post.",
     "autoCharges": "Sollstellungen monatlich automatisch",
-    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum."
+    "autoChargesHint": "Legt am Monatsersten die Miet-Sollstellungen des Monats an (wie der Sollstellungslauf), einmal je Monat. Staffelmieten gelten dabei ab ihrem Datum.",
+    "qrBillReference": "QR-Rechnung: QR-Referenz (QRR)",
+    "qrBillIban": "QR-Rechnung: QR-IBAN",
+    "qrBillHint": "Schweiz: QR-Rechnung für alle Zahlungsdokumente (Einzelabrechnung, Mahnungen, Briefe). 26 oder 27 Ziffern, Prüfziffer wird berechnet. QR-IBAN: optional, sonst erstes Bankkonto."
   },
   "costType": {
     "GRUNDSTEUER": "Grundsteuer",

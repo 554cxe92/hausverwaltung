@@ -5,7 +5,8 @@ import type { Currency } from "@/lib/currency";
 import { money } from "@/lib/format";
 import { mergeLetterPdf } from "@/lib/pdf-merge";
 import { statementRows, type StatementRow } from "@/lib/statement-rows";
-import { openLetter, mm, type LetterInput } from "@/server/letter-pdf";
+import { openLetter, mm, renderQrBill, type LetterInput } from "@/server/letter-pdf";
+import { parseSwissAddress, normalizeQrReference, isQrIban } from "@/lib/qr-bill";
 import { senderLines, tenantContact, letterRecipients, paymentAccount } from "@/server/letters";
 import { statementPaymentText } from "@/lib/statement-text";
 import { computeStatement } from "@/server/statements";
@@ -14,7 +15,7 @@ import { computeStatement } from "@/server/statements";
 // Rechenschritten im Briefformat, dazu eine Übersicht fürs ganze Objekt. Ersetzt die
 // HTML-Druckansicht, die im Dunkelmodus schlecht lesbar war.
 
-type Head = Omit<LetterInput, "body" | "subject"> & { currency: Currency };
+type Head = Omit<LetterInput, "body" | "subject" | "qrBill"> & { currency: Currency };
 type Doc = ReturnType<typeof openLetter>["doc"];
 
 const LEFT = 25;
@@ -92,10 +93,12 @@ export type StatementPdfInput = Head & {
   /** Zahlungstext (#122) und Gruß */
   paymentText?: string;
   closing?: string[];
+  /** QR-Rechnung (Schweiz), wenn der Mandant sie konfiguriert hat */
+  qrBill?: LetterInput["qrBill"] | null;
 };
 
 /** Einzelabrechnung eines Mietverhältnisses (#94). */
-export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
+export async function statementPdf(s: StatementPdfInput): Promise<Buffer> {
   const amount = (value: number) => money(value, "de", s.currency, true);
   const { doc, finish } = openLetter({ ...s, subject: `Betriebskostenabrechnung ${s.year}` });
   doc.font("R").fontSize(10).moveDown(1);
@@ -141,6 +144,13 @@ export function statementPdf(s: StatementPdfInput): Promise<Buffer> {
     doc.font("R").fontSize(8);
     keep(doc, s.notes.reduce((h, n) => h + doc.heightOfString(n, { width: mm(165) }) + doc.currentLineHeight() * 0.3, 0));
     for (const n of s.notes) doc.text(n, mm(LEFT), doc.y, { width: mm(165) }).moveDown(0.3);
+  }
+  if (s.qrBill) {
+    try {
+      await renderQrBill(doc, s.qrBill);
+    } catch (e) {
+      console.warn("QR-Rechnung uebersprungen:", e);
+    }
   }
   return finish();
 }
@@ -210,6 +220,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
     select: {
       name: true, address: true, phone: true, smtpFrom: true, heatingConsumptionPct: true, currency: true,
       statementTextDue: true, statementTextCredit: true, letterFooter: true,
+      qrBillReference: true, qrBillIban: true,
     },
   });
   const account = await paymentAccount(tenantId);
@@ -234,6 +245,15 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
   );
   const heatingPct = t?.heatingConsumptionPct ?? 70;
 
+  // QR-Rechnung (Schweiz) nur für CHF-Mandanten mit konfigurierter Referenz/IBAN
+  let qrBill: LetterInput["qrBill"] = null;
+  const qrRef = t?.qrBillReference ? (() => { try { return normalizeQrReference(t.qrBillReference ?? ""); } catch { return null; } })() : null;
+  const qrIban = t?.qrBillIban ?? account?.iban ?? null;
+  const creditor = parseSwissAddress(t?.name ?? "", t?.address);
+  if (t?.currency === "CHF" && qrRef && qrIban && isQrIban(qrIban) && creditor) {
+    // Betrag am Ende der Berechnung (Guthaben > 0 / Nachzahlung < 0) wird je Einheit gesetzt
+    qrBill = { creditor, iban: qrIban, amount: null, reference: qrRef, currency: "CHF" };
+  }
   const single = (u: (typeof units)[number]) => {
     const rows = statementRows(u.items, st.costs, (k) => costLabel(k), u.timeShare);
     const first = recipients.get(u.renterPersonIds[0]) ?? [];
@@ -283,6 +303,7 @@ export async function statementPdfFor(tenantId: string, propertyId: string, year
         textDue: t?.statementTextDue, textCredit: t?.statementTextCredit,
       }),
       closing: ["Mit freundlichen Grüßen", t?.name ?? ""],
+      qrBill: qrBill ? { ...qrBill, amount: Math.abs(u.balance) >= 0.005 ? Math.abs(u.balance) : null } : null,
     });
   };
 

@@ -2,6 +2,7 @@ import "server-only";
 import path from "node:path";
 import PDFDocument from "pdfkit";
 import { letterBlocks } from "@/lib/letter-html";
+import { buildQrPayload, qrImageBuffer, type QrBillAddress } from "@/lib/qr-bill";
 
 // Geschäftsbrief nach DIN 5008 (Form B) als PDF/A-1b (#58). PDF/A verlangt die
 // Deutsche Post (E-POSTBUSINESS); dafür ist die Schrift eingebettet (Liberation
@@ -12,6 +13,15 @@ import { letterBlocks } from "@/lib/letter-html";
 const FONTS = path.join(process.cwd(), "src/assets/fonts");
 export const mm = (v: number) => v * 2.834645669;
 
+export type QrBillOpts = {
+  creditor: QrBillAddress;
+  iban: string;
+  amount: number | null;
+  reference: string;
+  currency: "CHF" | "EUR";
+  message?: string;
+};
+
 export type LetterInput = {
   sender: { name: string; lines: string[]; footer?: string | null }; // Absender (Verwaltung), Anschrift zeilenweise; Fuß mit Pflichtangaben (#122)
   recipient: string[]; // Anschriftzeilen, max. 4 (Name, Straße, PLZ Ort, Land)
@@ -19,9 +29,29 @@ export type LetterInput = {
   date: string; // bereits formatiert
   subject: string;
   body: string; // Editor-HTML (#67) oder Klartext mit Leerzeilen als Absatzgrenzen
+  qrBill?: QrBillOpts | null; // QR-Rechnung (Schweiz), #128+
 };
 
 export const MAX_RECIPIENT_LINES = 4; // mehr passt nicht in beide Fensterzonen
+
+/** QR-Rechnung-Block am Ende des Dokuments (Schweiz): SPC-Payload als QR-Bild. */
+export async function renderQrBill(doc: ReturnType<typeof openLetter>["doc"], opts: QrBillOpts): Promise<void> {
+  const payload = buildQrPayload({ creditor: opts.creditor, iban: opts.iban, amount: opts.amount, currency: opts.currency, reference: opts.reference, message: opts.message });
+  const png = await qrImageBuffer(payload, 512);
+  const pageHeight = doc.page.height;
+  const keep = mm(110); // Platz für QR-Block (Label + QR + Trennlinie)
+  if (doc.y + keep > pageHeight - mm(25)) doc.addPage();
+  doc.moveDown(1);
+  doc.moveTo(mm(25), doc.y).lineTo(mm(190), doc.y).lineWidth(0.5).stroke();
+  doc.moveDown(0.4);
+  doc.font("R").fontSize(8).fillColor("#555").text("QR-Rechnung", mm(25), doc.y, { width: mm(165), align: "center" });
+  doc.fillColor("black");
+  doc.moveDown(0.3);
+  const size = mm(48);
+  const x = mm(25) + (mm(165) - size) / 2;
+  doc.image(png, x, doc.y, { width: size, height: size });
+  doc.moveDown(2.2);
+}
 
 /**
  * Neues A4-Dokument mit Briefkopf, Anschriftfeld, Ort/Datum und Betreff; der Text beginnt
@@ -84,7 +114,7 @@ export function openLetter(l: Omit<LetterInput, "body">) {
   return { doc, finish };
 }
 
-export function letterPdf(l: LetterInput): Promise<Buffer> {
+export async function letterPdf(l: LetterInput): Promise<Buffer> {
   const { doc, finish } = openLetter(l);
 
   // Text; Seitenumbrüche macht pdfkit selbst (Folgeseiten ab dem oberen Rand)
@@ -115,6 +145,15 @@ export function letterPdf(l: LetterInput): Promise<Buffer> {
     const next = blocks[i + 1];
     if (next) doc.moveDown(b.marker && next.marker ? 0.3 : 0.8);
   });
+
+  if (l.qrBill) {
+    try {
+      await renderQrBill(doc, l.qrBill);
+    } catch (e) {
+      // QR ungültig (z. B. fehlende Adresse) → Dokument normal ohne QR ausliefern
+      console.warn("QR-Rechnung uebersprungen:", e);
+    }
+  }
 
   return finish();
 }
